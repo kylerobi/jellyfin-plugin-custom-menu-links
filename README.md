@@ -10,6 +10,16 @@ Adds your own links to the sidebar menu of the Jellyfin web client, managed from
 
 Requires **Jellyfin 12**. No other plugins are needed.
 
+## Screenshots
+
+Links in the web client's top bar (newer layout, wide screen):
+
+![Custom links in the Jellyfin top bar](docs/screenshots/custom-menu-links-top-bar.png)
+
+The settings page (Dashboard → Custom Menu Links):
+
+![Custom Menu Links settings page](docs/screenshots/custom-menu-links-settings.png)
+
 ## Install
 
 1. In Jellyfin, open **Dashboard → Plugins → Repositories** (Catalog → ⚙ on some versions) and add:
