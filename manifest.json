@@ -1,0 +1,11 @@
+[
+  {
+    "guid": "54c0f82b-0b23-424e-9a7f-c8430682c172",
+    "name": "Custom Menu Links",
+    "description": "Adds your own links to the sidebar menu of the Jellyfin web client, each with a name, a Material icon and an address. Manage them from the dashboard: add, reorder, hide or delete links without editing config.json, and they survive container and web client updates.",
+    "overview": "Add your own links to the Jellyfin sidebar menu.",
+    "owner": "kylerobi",
+    "category": "General",
+    "versions": []
+  }
+]
