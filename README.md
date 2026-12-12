@@ -1,0 +1,35 @@
+# Custom Menu Links for Jellyfin
+
+Adds your own links to the sidebar menu of the Jellyfin web client, managed from the dashboard.
+
+- **Name, icon and address** for each link. Links open in a new tab.
+- **Icons:** any [Material icon](https://fonts.google.com/icons?icon.set=Material+Icons) by name (with a picker for common ones), or **upload an image** (PNG, JPEG, GIF, WebP, SVG or ICO, up to 2 MB), or use an image's web address.
+- **Match the theme colour:** redraws an image in the menu's text colour, so it follows your theme (and hover and selected states) like Jellyfin's own icons. Its detail is kept: light parts get the full colour, darker parts a fainter shade. Same method as the Custom Tabs plugin.
+- **Reorder, hide or delete** links, with a live preview.
+- **Survives updates:** nothing in the web client's files is changed, so links stay after container or Jellyfin updates. Links you already put in `config.json` by hand are kept too (can be switched off).
+
+Requires **Jellyfin 12**. No other plugins are needed.
+
+## Install
+
+1. In Jellyfin, open **Dashboard → Plugins → Repositories** (Catalog → ⚙ on some versions) and add:
+   - Name: `KyleRobi`
+   - URL: `https://raw.githubusercontent.com/kylerobi/jellyfin-plugin-repo/main/manifest.json`
+2. Install **Custom Menu Links** from the catalog and restart Jellyfin.
+3. Open **Dashboard → Custom Menu Links**, add your links and press **Save**. People see them the next time they load or refresh Jellyfin.
+
+## How it works
+
+- Jellyfin's web client reads its sidebar links from the `menuLinks` list in `config.json`. The plugin adds your links to that list as Jellyfin serves the file, so the web client draws them itself, in both the classic and the newer layout (on wide screens the newer layout shows them in the top bar).
+- For links with an image, a small script added to the web client swaps the image in for the Material icon.
+- Addresses must start with `https://` or `http://`, or be a path on your server such as `/web/#/home`. Links that could run script (`javascript:`) are refused.
+- Uploaded images are kept in `plugins/configurations/CustomMenuLinks/images/` and served at `/CustomMenuLinks/Images/<random name>`. Images no link uses any more are deleted when you save.
+- Apps with their own interface (Swiftfin, Infuse, TV apps) don't show web client menu links.
+
+## Building
+
+```sh
+./build.sh            # with Docker
+# or, with the .NET 10 SDK:
+dotnet publish Jellyfin.Plugin.CustomMenuLinks/Jellyfin.Plugin.CustomMenuLinks.csproj -c Release -o dist
+```

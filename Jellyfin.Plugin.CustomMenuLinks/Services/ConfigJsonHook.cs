@@ -1,0 +1,273 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Jellyfin.Plugin.CustomMenuLinks.Configuration;
+using MediaBrowser.Common.Net;
+using MediaBrowser.Controller.Configuration;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+
+namespace Jellyfin.Plugin.CustomMenuLinks.Services;
+
+/// <summary>Puts <see cref="ConfigJsonHook"/> in front of Jellyfin's own request pipeline.</summary>
+public class ConfigJsonStartupFilter : IStartupFilter
+{
+    private readonly ConfigJsonHook _hook;
+
+    public ConfigJsonStartupFilter(ConfigJsonHook hook)
+    {
+        _hook = hook;
+    }
+
+    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+    {
+        app.Use((context, nextStep) => _hook.InvokeAsync(context, nextStep));
+        next(app);
+    };
+}
+
+/// <summary>
+/// Adds the plugin's links to the "menuLinks" list of the web client's config.json as Jellyfin serves it. The web client
+/// shows that list in its sidebar menu (in every layout), so nothing in the web client's files is changed and the links
+/// survive container and web client updates.
+/// </summary>
+public partial class ConfigJsonHook
+{
+    private readonly IServerConfigurationManager _serverConfig;
+    private readonly ILogger<ConfigJsonHook> _logger;
+
+    public ConfigJsonHook(IServerConfigurationManager serverConfig, ILogger<ConfigJsonHook> logger)
+    {
+        _serverConfig = serverConfig;
+        _logger = logger;
+    }
+
+    private string BaseUrl
+    {
+        get
+        {
+            var b = (((NetworkConfiguration)_serverConfig.GetConfiguration("network")).BaseUrl ?? string.Empty).Trim().TrimEnd('/');
+            return b.Length == 0 || b.StartsWith('/') ? b : "/" + b;
+        }
+    }
+
+    public async Task InvokeAsync(HttpContext context, Func<Task> next)
+    {
+        var config = Plugin.Instance?.Configuration;
+        var method = context.Request.Method;
+        if (config is null || !(HttpMethods.IsGet(method) || HttpMethods.IsHead(method)))
+        {
+            await next().ConfigureAwait(false);
+            return;
+        }
+
+        var path = context.Request.Path.Value ?? string.Empty;
+        string baseUrl;
+        try
+        {
+            baseUrl = BaseUrl;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Couldn't read the base URL");
+            baseUrl = string.Empty;
+        }
+
+        var local = path.StartsWith(baseUrl, StringComparison.OrdinalIgnoreCase) ? path[baseUrl.Length..] : null;
+        Func<byte[], byte[]?>? edit = null;
+        if (string.Equals(local, "/web/config.json", StringComparison.OrdinalIgnoreCase))
+        {
+            edit = bytes => AddLinks(bytes, config);
+        }
+        else if (string.Equals(local, "/web/", StringComparison.OrdinalIgnoreCase) || string.Equals(local, "/web/index.html", StringComparison.OrdinalIgnoreCase))
+        {
+            // Only needed for links with an image: the script swaps the image in for the Material icon.
+            edit = bytes => AddScript(bytes, baseUrl);
+        }
+
+        if (edit is null)
+        {
+            await next().ConfigureAwait(false);
+            return;
+        }
+
+        try
+        {
+            await ServeAsync(context, edit, next).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Never break the web client because of this plugin.
+            _logger.LogError(ex, "Custom Menu Links couldn't edit {Path}", local);
+        }
+    }
+
+    private static async Task ServeAsync(HttpContext context, Func<byte[], byte[]?> edit, Func<Task> next)
+    {
+        // Ask for the plain file so it can be edited: no compression, no 304, no ranges.
+        var headers = context.Request.Headers;
+        headers.Remove("Accept-Encoding");
+        headers.Remove("If-None-Match");
+        headers.Remove("If-Modified-Since");
+        headers.Remove("Range");
+
+        var original = context.Response.Body;
+        using var buffer = new MemoryStream();
+        context.Response.Body = buffer;
+        try
+        {
+            await next().ConfigureAwait(false);
+        }
+        finally
+        {
+            context.Response.Body = original;
+        }
+
+        var bytes = buffer.ToArray();
+        var encoded = context.Response.Headers.ContentEncoding.Count > 0;
+        if (context.Response.StatusCode == StatusCodes.Status200OK && !encoded)
+        {
+            byte[]? edited = null;
+            try
+            {
+                edited = edit(bytes);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Serve the file unchanged.
+                _ = ex;
+            }
+
+            if (edited is not null)
+            {
+                bytes = edited;
+                context.Response.Headers.ETag = default;
+                context.Response.Headers.LastModified = default;
+                context.Response.Headers.CacheControl = "no-cache";
+            }
+        }
+
+        context.Response.ContentLength = bytes.Length;
+        if (!HttpMethods.IsHead(context.Request.Method))
+        {
+            await original.WriteAsync(bytes, context.RequestAborted).ConfigureAwait(false);
+        }
+    }
+
+    private string? _version;
+
+    /// <summary>index.html with this plugin's script tag, or null to serve it unchanged.</summary>
+    private byte[]? AddScript(byte[] bytes, string baseUrl)
+    {
+        var html = Encoding.UTF8.GetString(bytes);
+        const string Marker = "data-custom-menu-links";
+        if (html.Contains(Marker, StringComparison.Ordinal) || html.IndexOf("<html", StringComparison.OrdinalIgnoreCase) < 0)
+        {
+            return null;
+        }
+
+        _version ??= typeof(ConfigJsonHook).Assembly.GetName().Version?.ToString() ?? "1";
+        var tag = $"<script defer {Marker} src=\"{baseUrl}/CustomMenuLinks/client.js?v={_version}\"></script>";
+        var at = html.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
+        html = at >= 0 ? html.Insert(at, tag) : html + tag;
+        return Encoding.UTF8.GetBytes(html);
+    }
+
+    /// <summary>The config.json with the plugin's links added, or null to serve it unchanged.</summary>
+    internal static byte[]? AddLinks(byte[] json, PluginConfiguration config)
+    {
+        JsonObject? root;
+        try
+        {
+            root = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        if (root is null)
+        {
+            return null;
+        }
+
+        var links = new JsonArray();
+        foreach (var link in config.Links ?? new List<MenuLink>())
+        {
+            var item = ToJson(link);
+            if (item is not null)
+            {
+                links.Add(item);
+            }
+        }
+
+        if (config.KeepConfigJsonLinks && root["menuLinks"] is JsonArray existing)
+        {
+            foreach (var old in existing)
+            {
+                links.Add(old?.DeepClone());
+            }
+        }
+
+        root["menuLinks"] = links;
+        return Encoding.UTF8.GetBytes(root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    /// <summary>Whether a link is complete and switched on, so it goes in the menu.</summary>
+    internal static bool IsShown(MenuLink link)
+        => link.Enabled && (link.Name ?? string.Empty).Trim().Length > 0 && IsSafeUrl((link.Url ?? string.Empty).Trim());
+
+    /// <summary>An uploaded image, or an http(s) address.</summary>
+    internal static bool IsSafeImage(string url)
+    {
+        if (url.StartsWith(ImageStore.UrlPrefix, StringComparison.Ordinal))
+        {
+            return ImageStore.IsValidFileName(url[ImageStore.UrlPrefix.Length..]);
+        }
+
+        return url.Length > 0 && !url.Any(char.IsControl) && Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+    }
+
+    private static JsonObject? ToJson(MenuLink link)
+    {
+        if (!IsShown(link))
+        {
+            return null;
+        }
+
+        var name = link.Name.Trim();
+        var url = link.Url.Trim();
+        var item = new JsonObject { ["name"] = name, ["url"] = url };
+        var icon = (link.Icon ?? string.Empty).Trim();
+        if (IconName().IsMatch(icon))
+        {
+            item["icon"] = icon;
+        }
+
+        return item;
+    }
+
+    /// <summary>http(s) addresses and paths on this server only, so a link can never run script.</summary>
+    internal static bool IsSafeUrl(string url)
+    {
+        if (url.Length == 0 || url.Any(char.IsControl))
+        {
+            return false;
+        }
+
+        if (url.StartsWith('/') || url.StartsWith('#') || url.StartsWith('?'))
+        {
+            return !url.StartsWith("//", StringComparison.Ordinal) || Uri.TryCreate("https:" + url, UriKind.Absolute, out _);
+        }
+
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+    }
+
+    [GeneratedRegex("^[a-z0-9_]{1,64}$")]
+    private static partial Regex IconName();
+}
