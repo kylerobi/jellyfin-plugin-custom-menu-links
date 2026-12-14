@@ -65,6 +65,13 @@
                 <h2 class="sectionTitle">Preview</h2>
                 <div class="cml-preview" id="Preview"></div>
 
+                <h2 class="sectionTitle">Layout</h2>
+                <label class="checkboxContainer">
+                    <input is="emby-checkbox" type="checkbox" id="JoinMainSection" />
+                    <span>Show the links with Home and Favorites</span>
+                </label>
+                <div class="fieldDescription">Jellyfin's sidebar normally puts these links in a separate section between two dividers. With this on, they follow Home and Favorites in the same group. Turn it off to keep Jellyfin's separate section.</div>
+
                 <h2 class="sectionTitle">Links in config.json</h2>
                 <label class="checkboxContainer">
                     <input is="emby-checkbox" type="checkbox" id="KeepConfigJsonLinks" />
@@ -343,6 +350,7 @@
                 (config.Links || []).forEach(function (l) { list.appendChild(card(l)); });
                 showEmpty();
                 $('KeepConfigJsonLinks').checked = config.KeepConfigJsonLinks !== false;
+                $('JoinMainSection').checked = config.JoinMainSection !== false;
                 preview_();
             }
 
@@ -384,6 +392,7 @@
                 }
                 config.Links = all.map(function (c) { var l = read(c); return { Name: l.Name, Icon: l.Icon, Url: l.Url, ImageUrl: l.ImageUrl, TintImage: l.TintImage, Enabled: l.Enabled }; });
                 config.KeepConfigJsonLinks = $('KeepConfigJsonLinks').checked;
+                config.JoinMainSection = $('JoinMainSection').checked;
                 Dashboard.showLoadingMsg();
                 ApiClient.updatePluginConfiguration(pluginId, config).then(function (r) {
                     Dashboard.processPluginConfigurationUpdateResult(r);

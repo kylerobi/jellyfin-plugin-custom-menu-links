@@ -1,5 +1,6 @@
 /*
- * Custom Menu Links: shows a link's image in place of its Material icon in the web client's menus.
+ * Custom Menu Links: shows a link's image in place of its Material icon in the web client's menus, and (if set)
+ * shows the links in the same group as Home and Favorites.
  * The links themselves come from config.json, which Jellyfin's own menu code draws; this script only adds a
  * stylesheet. It never adds, removes or changes elements in the menu, so other scripts and themes that redraw
  * the menu can't make the image blink, and the image is there the moment Jellyfin draws the link.
@@ -16,6 +17,7 @@
     var STORE = 'customMenuLinks.mask.v1:';
     var style = null;
     var links = [];
+    var join = false;
     var masks = {};
 
     function resolve(url) {
@@ -61,13 +63,23 @@
             + a + ' .MuiSvgIcon-root > *{display:none!important;}';
     }
 
+    // The newer layout's sidebar puts menu links in their own list between two dividers. Joining them to the list
+    // with Home and Favorites (and anything other add-ons put there) hides the divider and spacing between them.
+    function joinRules() {
+        if (!join || !links.length) return '';
+        var any = ':is(' + links.map(function (l) { return 'a[href=' + cssString(l.Url) + ']'; }).join(',') + ')';
+        return 'hr.MuiDivider-root:has(+ .MuiList-root ' + any + '){display:none!important;}'
+            + '.MuiList-root:has(' + any + '){padding-top:0!important;}'
+            + '.MuiList-root:has(+ hr.MuiDivider-root + .MuiList-root ' + any + '){padding-bottom:0!important;}';
+    }
+
     function render() {
         if (!style) {
             style = document.createElement('style');
             style.setAttribute('data-custom-menu-links', '');
             (document.head || document.documentElement).appendChild(style);
         }
-        var css = links.map(rules).join('\n');
+        var css = links.filter(function (l) { return l.ImageUrl; }).map(rules).join('\n') + '\n' + joinRules();
         if (style.textContent !== css) style.textContent = css;
     }
 
@@ -133,11 +145,14 @@
     fetch(base + '/CustomMenuLinks/Links', { cache: 'no-store' })
         .then(function (r) { return r.ok ? r.json() : []; })
         .then(function (list) {
-            links = (Array.isArray(list) ? list : []).filter(function (l) { return l && l.Url && l.ImageUrl; });
+            // Older versions answered with the list of image links only.
+            var all = Array.isArray(list) ? list : (list && Array.isArray(list.Links) ? list.Links : []);
+            join = !Array.isArray(list) && !!(list && list.JoinMainSection);
+            links = all.filter(function (l) { return l && l.Url; });
             if (!links.length) return;
             var pending = [];
             links.forEach(function (l) {
-                if (!l.TintImage) return;
+                if (!l.ImageUrl || !l.TintImage) return;
                 var url = resolve(l.ImageUrl);
                 var saved = storedMask(url);
                 if (saved) masks[url] = saved;

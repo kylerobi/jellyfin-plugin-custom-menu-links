@@ -10,7 +10,7 @@ namespace Jellyfin.Plugin.CustomMenuLinks.Api;
 public class CustomMenuLinksController : ControllerBase
 {
     /// <summary>
-    /// The links that have an image, for the web client script that swaps the image in for the Material icon.
+    /// The links and how to show them, for the web client script (images in place of icons, one group with Home).
     /// Anonymous like config.json, which lists the same links.
     /// </summary>
     [AllowAnonymous]
@@ -19,11 +19,16 @@ public class CustomMenuLinksController : ControllerBase
     {
         var config = Plugin.Instance?.Configuration;
         var links = (config?.Links ?? new())
-            .Where(l => ConfigJsonHook.IsShown(l) && ConfigJsonHook.IsSafeImage((l.ImageUrl ?? string.Empty).Trim()))
-            .Select(l => new { Name = l.Name.Trim(), Url = l.Url.Trim(), ImageUrl = l.ImageUrl.Trim(), l.TintImage })
+            .Where(ConfigJsonHook.IsShown)
+            .Select(l =>
+            {
+                var image = (l.ImageUrl ?? string.Empty).Trim();
+                var hasImage = ConfigJsonHook.IsSafeImage(image);
+                return new { Name = l.Name.Trim(), Url = l.Url.Trim(), ImageUrl = hasImage ? image : string.Empty, TintImage = hasImage && l.TintImage };
+            })
             .ToList();
         Response.Headers.CacheControl = "no-store";
-        return Ok(links);
+        return Ok(new { JoinMainSection = config?.JoinMainSection ?? true, Links = links });
     }
 
     [AllowAnonymous]

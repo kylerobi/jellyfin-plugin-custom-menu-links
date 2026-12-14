@@ -7,6 +7,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>The links, in the order they appear in the menu.</summary>
     public List<MenuLink> Links { get; set; } = new();
 
+    /// <summary>
+    /// Show the links in the same group as Home and Favorites, instead of a separate section between dividers
+    /// (the newer layout's sidebar).
+    /// </summary>
+    public bool JoinMainSection { get; set; } = true;
+
     /// <summary>Also show links already in the web client's config.json (after this plugin's own).</summary>
     public bool KeepConfigJsonLinks { get; set; } = true;
 }
