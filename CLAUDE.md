@@ -6,7 +6,7 @@ Jellyfin plugin (C#, `Jellyfin.Plugin.CustomMenuLinks/`) that adds the administr
 
 - `ConfigJsonHook` is registered as an `IStartupFilter`, so it runs before Jellyfin's `app.Map(baseUrl)`: request paths still include the base URL.
 - It rewrites `menuLinks` in `/web/config.json` (the web client draws those natively, in both layouts) and adds `client.js` to `/web/` and `/web/index.html`. Both strip `Accept-Encoding` and cache headers so the file can be edited; any failure must serve the file unchanged.
-- `client.js` reads `/CustomMenuLinks/Links` (links with an image) and swaps the image in for the Material icon: `.navMenuOptionIcon` in the classic drawer, `.MuiListItemIcon-root` / MUI icons in the newer layout and its top bar. A MutationObserver re-applies it when the menu is redrawn.
+- `client.js` reads `/CustomMenuLinks/Links` (links with an image) and adds one stylesheet that draws each image as the background (or, for "Match the theme colour", a `currentColor` mask) of Jellyfin's own icon in `a[href="<url>"]`: `.navMenuOptionIcon` in the classic drawer, MUI list and button icons in the newer layout and its top bar. It must never add or change elements in the menu: other add-ons on Kyle's server redraw the menu, and DOM changes made the image flicker (fixed in 0.1.0.105). Tint masks are cached in localStorage.
 - Uploaded images: `ImageStore` (copied from Custom Tabs), files in `plugins/configurations/CustomMenuLinks/images/`, unused ones deleted on save (`Plugin.UpdateConfiguration`). The theme-colour tint (`tintMask`) is the same as Custom Tabs'.
 
 ## Test builds before pull requests

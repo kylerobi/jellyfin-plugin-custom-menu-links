@@ -1,6 +1,8 @@
 /*
- * Custom Menu Links: puts a link's image in place of its Material icon in the web client's sidebar menu.
- * The links themselves come from config.json, which Jellyfin's own menu code shows; this script only swaps icons.
+ * Custom Menu Links: shows a link's image in place of its Material icon in the web client's menus.
+ * The links themselves come from config.json, which Jellyfin's own menu code draws; this script only adds a
+ * stylesheet. It never adds, removes or changes elements in the menu, so other scripts and themes that redraw
+ * the menu can't make the image blink, and the image is there the moment Jellyfin draws the link.
  */
 (function () {
     'use strict';
@@ -11,34 +13,70 @@
     var src = me && me.src ? me.src : '';
     var at = src.indexOf('/CustomMenuLinks/client.js');
     var base = at >= 0 ? src.substring(0, at) : '';
+    var STORE = 'customMenuLinks.mask.v1:';
+    var style = null;
     var links = [];
+    var masks = {};
 
     function resolve(url) {
         return url.indexOf('CustomMenuLinks/Images/') === 0 ? base + '/' + url : url;
     }
 
-    function addStyle() {
-        var css = ''
-            + '.cmlIcon{display:inline-block;width:24px;height:24px;flex:0 0 24px;vertical-align:middle;}'
-            + 'img.cmlIcon{object-fit:contain;}'
-            + '.cmlMask{background-color:currentColor;-webkit-mask:var(--cml-mask) center/contain no-repeat;mask:var(--cml-mask) center/contain no-repeat;}'
-            + '.navMenuOption>.cmlIcon{margin-right:1.4em;}'
-            + '.cmlHidden,.cmlIcon~.navMenuOptionIcon,.cmlIcon~.material-icons,.cmlIcon~.MuiIcon-root,.cmlIcon~.MuiSvgIcon-root{display:none!important;}';
-        var style = document.createElement('style');
-        style.setAttribute('data-custom-menu-links', '');
-        style.textContent = css;
-        document.head.appendChild(style);
+    // A value for a CSS string: quoted, with quotes, backslashes and line breaks escaped.
+    function cssString(s) {
+        return '"' + String(s).replace(/[\\"]/g, '\\$&').replace(/[\r\n\f]/g, ' ') + '"';
+    }
+
+    function cssUrl(u) {
+        return 'url(' + cssString(u) + ')';
+    }
+
+    // Jellyfin's icon inside a link: the classic drawer's icon span, the newer layout's list icon and its top bar
+    // button icon. The image is drawn as the icon's background (or as a mask filled with the text colour), and the
+    // icon's own glyph is hidden.
+    function rules(link) {
+        var a = 'a[href=' + cssString(link.Url) + ']';
+        var icon = [
+            a + ' .navMenuOptionIcon',
+            a + ' .MuiListItemIcon-root > .material-icons',
+            a + ' .MuiListItemIcon-root > .MuiIcon-root',
+            a + ' .MuiListItemIcon-root > .MuiSvgIcon-root',
+            a + ' .MuiButton-startIcon > .material-icons',
+            a + ' .MuiButton-startIcon > .MuiIcon-root',
+            a + ' .MuiButton-startIcon > .MuiSvgIcon-root'
+        ].join(',');
+        var url = resolve(link.ImageUrl);
+        var box = 'display:inline-block!important;width:24px!important;height:24px!important;min-width:24px!important;'
+            + 'font-size:0!important;line-height:0!important;overflow:hidden!important;';
+        var look;
+        if (link.TintImage) {
+            var mask = cssUrl(masks[url] || url);
+            look = 'background:currentColor!important;'
+                + '-webkit-mask:' + mask + ' center/contain no-repeat!important;mask:' + mask + ' center/contain no-repeat!important;';
+        } else {
+            look = 'background:' + cssUrl(url) + ' center/contain no-repeat!important;color:transparent!important;';
+        }
+        return icon + '{' + box + look + '}'
+            + a + ' .navMenuOptionIcon::before,' + a + ' .navMenuOptionIcon::after{content:none!important;display:none!important;}'
+            + a + ' .MuiSvgIcon-root > *{display:none!important;}';
+    }
+
+    function render() {
+        if (!style) {
+            style = document.createElement('style');
+            style.setAttribute('data-custom-menu-links', '');
+            (document.head || document.documentElement).appendChild(style);
+        }
+        var css = links.map(rules).join('\n');
+        if (style.textContent !== css) style.textContent = css;
     }
 
     // Redraws an image in one colour while keeping its detail: light parts get the full colour, dark parts a faded one,
     // transparent parts stay clear. A one-colour image (such as a black silhouette) has its whole shape filled in.
     // Resolves with a data URL, or null if the image can't be read (another site that doesn't allow it), when its
     // plain shape is used instead. Same method as the Custom Tabs plugin.
-    var maskCache = {};
-    var maskDone = {};
     function tintMask(url) {
-        if (maskCache[url]) return maskCache[url];
-        maskCache[url] = new Promise(function (done) {
+        return new Promise(function (done) {
             var img = new Image();
             img.crossOrigin = 'anonymous';
             img.onload = function () {
@@ -80,104 +118,41 @@
             };
             img.onerror = function () { done(null); };
             img.src = url;
-        }).then(function (mask) {
-            maskDone[url] = mask || url;
-            return mask;
         });
-        return maskCache[url];
     }
 
-    function buildIcon(link) {
-        var url = resolve(link.ImageUrl);
-        if (link.TintImage) {
-            var span = document.createElement('span');
-            span.className = 'cmlIcon cmlMask';
-            span.setAttribute('aria-hidden', 'true');
-            if (maskDone[url]) {
-                // Already worked out: show it straight away, so a redrawn menu doesn't blink.
-                span.style.setProperty('--cml-mask', 'url("' + maskDone[url].replace(/"/g, '%22') + '")');
-                return span;
-            }
-            span.style.visibility = 'hidden';
-            tintMask(url).then(function (mask) {
-                span.style.setProperty('--cml-mask', 'url("' + (mask || url).replace(/"/g, '%22') + '")');
-                span.style.visibility = '';
-            });
-            return span;
-        }
-        var img = document.createElement('img');
-        img.className = 'cmlIcon';
-        img.alt = '';
-        img.src = url;
-        return img;
+    // Tint masks are kept between visits, so a tinted image shows in its final look straight away.
+    function storedMask(url) {
+        try { return localStorage.getItem(STORE + url); } catch (e) { return null; }
     }
 
-    function textOf(a) {
-        return (a.textContent || '').replace(/\s+/g, ' ').trim();
-    }
-
-    // The icon element Jellyfin drew for a menu link: the classic sidebar's icon span, or the newer layout's
-    // (Material UI) list icon.
-    function iconOf(a) {
-        var legacy = a.querySelector('.navMenuOptionIcon:not(.cmlIcon)');
-        if (legacy) return { holder: a, icon: legacy };
-        var mui = a.querySelector('.MuiListItemIcon-root');
-        if (mui) return { holder: mui, icon: mui.querySelector(':scope > :not(.cmlIcon)') };
-        var any = a.querySelector('.material-icons:not(.cmlIcon), .MuiIcon-root, .MuiSvgIcon-root');
-        return any ? { holder: any.parentNode, icon: any } : null;
-    }
-
-    function apply() {
-        if (!links.length) return;
-        var anchors = document.querySelectorAll('a[href]');
-        for (var i = 0; i < anchors.length; i++) {
-            var a = anchors[i];
-            var href = a.getAttribute('href');
-            for (var j = 0; j < links.length; j++) {
-                var link = links[j];
-                if (href !== link.Url) continue;
-                var text = textOf(a);
-                if (text.indexOf(link.Name) < 0) continue;
-                var sig = link.ImageUrl + '|' + (link.TintImage ? 't' : '');
-                var found = iconOf(a);
-                if (!found || !found.icon) break;
-                // Only touch the page when something is missing. Other scripts and themes that redraw the menu
-                // (or reset its classes) would otherwise trigger a rebuild on every change, which made the image blink.
-                // The stylesheet hides Jellyfin's icon next to ours. Only an unknown kind of icon needs a class for it.
-                if (!found.icon.matches('.navMenuOptionIcon, .material-icons, .MuiIcon-root, .MuiSvgIcon-root') && !found.icon.classList.contains('cmlHidden')) {
-                    found.icon.classList.add('cmlHidden');
-                }
-                var mine = found.holder.querySelector(':scope > .cmlIcon');
-                if (mine && mine.getAttribute('data-cml') === sig) break;
-                if (mine) mine.remove();
-                var made = buildIcon(link);
-                made.setAttribute('data-cml', sig);
-                found.holder.insertBefore(made, found.icon);
-                break;
-            }
-        }
-    }
-
-    var queued = false;
-    function schedule() {
-        if (queued) return;
-        queued = true;
-        requestAnimationFrame(function () { queued = false; apply(); });
-    }
-
-    function start() {
-        addStyle();
-        apply();
-        new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+    function storeMask(url, mask) {
+        try { localStorage.setItem(STORE + url, mask); } catch (e) { /* storage full or blocked: work it out next time */ }
     }
 
     fetch(base + '/CustomMenuLinks/Links', { cache: 'no-store' })
         .then(function (r) { return r.ok ? r.json() : []; })
         .then(function (list) {
-            links = Array.isArray(list) ? list : [];
+            links = (Array.isArray(list) ? list : []).filter(function (l) { return l && l.Url && l.ImageUrl; });
             if (!links.length) return;
-            if (document.body) start();
-            else document.addEventListener('DOMContentLoaded', start);
+            var pending = [];
+            links.forEach(function (l) {
+                if (!l.TintImage) return;
+                var url = resolve(l.ImageUrl);
+                var saved = storedMask(url);
+                if (saved) masks[url] = saved;
+                else pending.push(url);
+            });
+            render();
+            // Work out new tint masks once, then update the stylesheet (the menu itself is never touched).
+            pending.forEach(function (url) {
+                tintMask(url).then(function (mask) {
+                    if (!mask) return;
+                    masks[url] = mask;
+                    storeMask(url, mask);
+                    render();
+                });
+            });
         })
-        .catch(function () { /* no images, Material icons stay */ });
+        .catch(function () { /* no images: Material icons stay */ });
 })();
