@@ -30,7 +30,7 @@ The settings page (Dashboard → Custom Menu Links):
 
 ## How it works
 
-- Jellyfin's web client reads its sidebar links from the `menuLinks` list in `config.json`. The plugin adds your links to that list as Jellyfin serves the file, so the web client draws them itself, in both the classic and the newer layout (on wide screens the newer layout can also show them in the top bar; that is off by default and can be turned on in the plugin settings).
+- Jellyfin's web client reads its sidebar links from the `menuLinks` list in `config.json`. The plugin adds your links to that list as Jellyfin serves the file, so the web client draws them itself, in both the classic and the newer layout (on wide screens the newer layout can also show them in the top bar; that is off by default and can be turned on per link with "Show in the top bar").
 - For links with an image, a small script added to the web client draws the image in place of the Material icon with a stylesheet, without changing the menu itself, so it works alongside other web client add-ons. Two links with the same address show the same image.
 - Addresses must start with `https://` or `http://`, or be a path on your server such as `/web/#/home`. Links that could run script (`javascript:`) are refused.
 - Uploaded images are kept in `plugins/configurations/CustomMenuLinks/images/` and served at `/CustomMenuLinks/Images/<random name>`. Images no link uses any more are deleted when you save.

@@ -8,12 +8,6 @@ public class PluginConfiguration : BasePluginConfiguration
     public List<MenuLink> Links { get; set; } = new();
 
     /// <summary>
-    /// Also show the links in the web client's top bar (wide screens, newer layout). Off: they only appear in the
-    /// sidebar menu.
-    /// </summary>
-    public bool ShowInHeader { get; set; }
-
-    /// <summary>
     /// Show the links in the same group as Home and Favorites, instead of a separate section between dividers
     /// (the newer layout's sidebar).
     /// </summary>
@@ -41,6 +35,12 @@ public class MenuLink
 
     /// <summary>Redraw the image in the menu's text colour, so it follows the theme like Jellyfin's own icons.</summary>
     public bool TintImage { get; set; }
+
+    /// <summary>
+    /// Also show this link in the web client's top bar (wide screens, newer layout). Off: it only appears in the
+    /// sidebar menu.
+    /// </summary>
+    public bool ShowInHeader { get; set; }
 
     /// <summary>Off hides the link without deleting it.</summary>
     public bool Enabled { get; set; } = true;

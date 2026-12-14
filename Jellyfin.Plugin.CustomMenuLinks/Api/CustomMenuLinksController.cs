@@ -24,11 +24,11 @@ public class CustomMenuLinksController : ControllerBase
             {
                 var image = (l.ImageUrl ?? string.Empty).Trim();
                 var hasImage = ConfigJsonHook.IsSafeImage(image);
-                return new { Name = l.Name.Trim(), Url = l.Url.Trim(), Icon = (l.Icon ?? string.Empty).Trim(), ImageUrl = hasImage ? image : string.Empty, TintImage = hasImage && l.TintImage };
+                return new { Name = l.Name.Trim(), Url = l.Url.Trim(), Icon = (l.Icon ?? string.Empty).Trim(), ImageUrl = hasImage ? image : string.Empty, TintImage = hasImage && l.TintImage, ShowInHeader = l.ShowInHeader };
             })
             .ToList();
         Response.Headers.CacheControl = "no-store";
-        return Ok(new { JoinMainSection = config?.JoinMainSection ?? true, ShowInHeader = config?.ShowInHeader ?? false, Links = links });
+        return Ok(new { JoinMainSection = config?.JoinMainSection ?? true, Links = links });
     }
 
     [AllowAnonymous]

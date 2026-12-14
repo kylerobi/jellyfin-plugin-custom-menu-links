@@ -19,7 +19,6 @@
     var style = null;
     var links = [];
     var join = false;
-    var showInHeader = false;
     var masks = {};
 
     function resolve(url) {
@@ -75,10 +74,9 @@
             + '.MuiList-root:has(+ hr.MuiDivider-root + .MuiList-root ' + any + '){padding-bottom:0!important;}';
     }
 
-    // The web client also lists menu links as buttons in its top bar. They stay out of it unless asked for.
+    // The web client also lists menu links as buttons in its top bar. A link stays out of it unless it has "Show in the top bar" on.
     function headerRules() {
-        if (showInHeader || !links.length) return '';
-        return links.map(function (l) {
+        return links.filter(function (l) { return !l.ShowInHeader; }).map(function (l) {
             return '.MuiAppBar-root a[href=' + cssString(l.Url) + ']{display:none!important;}';
         }).join('\n');
     }
@@ -238,7 +236,6 @@
             // Older versions answered with the list of image links only.
             var all = Array.isArray(list) ? list : (list && Array.isArray(list.Links) ? list.Links : []);
             join = !Array.isArray(list) && !!(list && list.JoinMainSection);
-            showInHeader = Array.isArray(list) || !!(list && list.ShowInHeader);
             links = all.filter(function (l) { return l && l.Url; });
             if (!links.length) return;
             var pending = [];

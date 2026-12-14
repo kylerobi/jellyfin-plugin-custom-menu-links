@@ -72,12 +72,6 @@
                 </label>
                 <div class="fieldDescription">Jellyfin's sidebar normally puts these links in a separate section between two dividers. With this on, they follow Home and Favorites in the same group. Turn it off to keep Jellyfin's separate section.</div>
 
-                <label class="checkboxContainer">
-                    <input is="emby-checkbox" type="checkbox" id="ShowInHeader" />
-                    <span>Also show the links in the top bar</span>
-                </label>
-                <div class="fieldDescription">On wide screens Jellyfin can also list these links as buttons in the top bar. Off by default, so they only appear in the sidebar menu.</div>
-
                 <h2 class="sectionTitle">Links in config.json</h2>
                 <label class="checkboxContainer">
                     <input is="emby-checkbox" type="checkbox" id="KeepConfigJsonLinks" />
@@ -144,9 +138,13 @@
                 var clear = el('button', { type: 'button', is: 'emby-button', className: 'emby-button raised' }, [el('span', { text: 'Clear' })]);
                 var tint = el('input', { type: 'checkbox', is: 'emby-checkbox', 'data-k': 'TintImage' });
                 tint.checked = !!link.TintImage;
+                var header = el('input', { type: 'checkbox', is: 'emby-checkbox', 'data-k': 'ShowInHeader' });
+                header.checked = !!link.ShowInHeader;
                 var imageField = field('Image (optional, used instead of the icon)', 'cml-image', 'ImageUrl', link.ImageUrl, 'Upload a file, or https://example.com/logo.png');
                 var row = el('div', { className: 'cml-imagerow' }, [
                     imageField, file, upload, clear,
+                    el('label', { className: 'checkboxContainer', title: 'Also lists this link as a button in Jellyfin\'s top bar (wide screens, newer layout). Off: it only appears in the sidebar menu.' },
+                        [header, el('span', { text: 'Show in the top bar' })]),
                     el('label', { className: 'checkboxContainer', title: 'Redraws the image in the menu text colour, so it follows Jellyfin\'s theme (and hover and selected states) like the built-in icons. Works best with a transparent PNG or SVG.' },
                         [tint, el('span', { text: 'Match the theme colour' })])
                 ]);
@@ -357,7 +355,6 @@
                 showEmpty();
                 $('KeepConfigJsonLinks').checked = config.KeepConfigJsonLinks !== false;
                 $('JoinMainSection').checked = config.JoinMainSection !== false;
-                $('ShowInHeader').checked = !!config.ShowInHeader;
                 preview_();
             }
 
@@ -397,10 +394,9 @@
                     Dashboard.alert({ message: 'Fix the highlighted links before saving.' });
                     return false;
                 }
-                config.Links = all.map(function (c) { var l = read(c); return { Name: l.Name, Icon: l.Icon, Url: l.Url, ImageUrl: l.ImageUrl, TintImage: l.TintImage, Enabled: l.Enabled }; });
+                config.Links = all.map(function (c) { var l = read(c); return { Name: l.Name, Icon: l.Icon, Url: l.Url, ImageUrl: l.ImageUrl, TintImage: l.TintImage, ShowInHeader: l.ShowInHeader, Enabled: l.Enabled }; });
                 config.KeepConfigJsonLinks = $('KeepConfigJsonLinks').checked;
                 config.JoinMainSection = $('JoinMainSection').checked;
-                config.ShowInHeader = $('ShowInHeader').checked;
                 Dashboard.showLoadingMsg();
                 ApiClient.updatePluginConfiguration(pluginId, config).then(function (r) {
                     Dashboard.processPluginConfigurationUpdateResult(r);
