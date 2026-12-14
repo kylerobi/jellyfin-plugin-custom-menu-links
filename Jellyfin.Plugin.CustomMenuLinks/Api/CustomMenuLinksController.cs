@@ -28,7 +28,7 @@ public class CustomMenuLinksController : ControllerBase
             })
             .ToList();
         Response.Headers.CacheControl = "no-store";
-        return Ok(new { JoinMainSection = config?.JoinMainSection ?? true, Links = links });
+        return Ok(new { JoinMainSection = config?.JoinMainSection ?? true, ShowInHeader = config?.ShowInHeader ?? false, Links = links });
     }
 
     [AllowAnonymous]

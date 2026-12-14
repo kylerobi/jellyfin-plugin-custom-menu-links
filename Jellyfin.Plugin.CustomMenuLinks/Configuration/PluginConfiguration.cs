@@ -8,6 +8,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public List<MenuLink> Links { get; set; } = new();
 
     /// <summary>
+    /// Also show the links in the web client's top bar (wide screens, newer layout). Off: they only appear in the
+    /// sidebar menu.
+    /// </summary>
+    public bool ShowInHeader { get; set; }
+
+    /// <summary>
     /// Show the links in the same group as Home and Favorites, instead of a separate section between dividers
     /// (the newer layout's sidebar).
     /// </summary>

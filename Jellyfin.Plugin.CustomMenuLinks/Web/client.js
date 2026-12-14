@@ -1,6 +1,6 @@
 /*
  * Custom Menu Links: shows a link's image in place of its Material icon in the web client's menus, and (if set)
- * shows the links in the same group as Home and Favorites.
+ * shows the links in the same group as Home and Favorites, and keeps them out of the top bar unless asked.
  * The links themselves come from config.json, which Jellyfin's own menu code draws; this script only adds a
  * stylesheet. It never adds, removes or changes elements in the menu, so other scripts and themes that redraw
  * the menu can't make the image blink, and the image is there the moment Jellyfin draws the link.
@@ -18,6 +18,7 @@
     var style = null;
     var links = [];
     var join = false;
+    var showInHeader = false;
     var masks = {};
 
     function resolve(url) {
@@ -73,13 +74,21 @@
             + '.MuiList-root:has(+ hr.MuiDivider-root + .MuiList-root ' + any + '){padding-bottom:0!important;}';
     }
 
+    // The web client also lists menu links as buttons in its top bar. They stay out of it unless asked for.
+    function headerRules() {
+        if (showInHeader || !links.length) return '';
+        return links.map(function (l) {
+            return '.MuiAppBar-root a[href=' + cssString(l.Url) + ']{display:none!important;}';
+        }).join('\n');
+    }
+
     function render() {
         if (!style) {
             style = document.createElement('style');
             style.setAttribute('data-custom-menu-links', '');
             (document.head || document.documentElement).appendChild(style);
         }
-        var css = links.filter(function (l) { return l.ImageUrl; }).map(rules).join('\n') + '\n' + joinRules();
+        var css = links.filter(function (l) { return l.ImageUrl; }).map(rules).join('\n') + '\n' + joinRules() + '\n' + headerRules();
         if (style.textContent !== css) style.textContent = css;
     }
 
@@ -148,6 +157,7 @@
             // Older versions answered with the list of image links only.
             var all = Array.isArray(list) ? list : (list && Array.isArray(list.Links) ? list.Links : []);
             join = !Array.isArray(list) && !!(list && list.JoinMainSection);
+            showInHeader = Array.isArray(list) || !!(list && list.ShowInHeader);
             links = all.filter(function (l) { return l && l.Url; });
             if (!links.length) return;
             var pending = [];

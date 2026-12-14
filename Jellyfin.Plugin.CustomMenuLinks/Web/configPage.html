@@ -72,6 +72,12 @@
                 </label>
                 <div class="fieldDescription">Jellyfin's sidebar normally puts these links in a separate section between two dividers. With this on, they follow Home and Favorites in the same group. Turn it off to keep Jellyfin's separate section.</div>
 
+                <label class="checkboxContainer">
+                    <input is="emby-checkbox" type="checkbox" id="ShowInHeader" />
+                    <span>Also show the links in the top bar</span>
+                </label>
+                <div class="fieldDescription">On wide screens Jellyfin can also list these links as buttons in the top bar. Off by default, so they only appear in the sidebar menu.</div>
+
                 <h2 class="sectionTitle">Links in config.json</h2>
                 <label class="checkboxContainer">
                     <input is="emby-checkbox" type="checkbox" id="KeepConfigJsonLinks" />
@@ -351,6 +357,7 @@
                 showEmpty();
                 $('KeepConfigJsonLinks').checked = config.KeepConfigJsonLinks !== false;
                 $('JoinMainSection').checked = config.JoinMainSection !== false;
+                $('ShowInHeader').checked = !!config.ShowInHeader;
                 preview_();
             }
 
@@ -393,6 +400,7 @@
                 config.Links = all.map(function (c) { var l = read(c); return { Name: l.Name, Icon: l.Icon, Url: l.Url, ImageUrl: l.ImageUrl, TintImage: l.TintImage, Enabled: l.Enabled }; });
                 config.KeepConfigJsonLinks = $('KeepConfigJsonLinks').checked;
                 config.JoinMainSection = $('JoinMainSection').checked;
+                config.ShowInHeader = $('ShowInHeader').checked;
                 Dashboard.showLoadingMsg();
                 ApiClient.updatePluginConfiguration(pluginId, config).then(function (r) {
                     Dashboard.processPluginConfigurationUpdateResult(r);
