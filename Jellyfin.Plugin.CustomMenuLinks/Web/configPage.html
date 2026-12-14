@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Custom Menu Links</title>
+</head>
+<body>
+<div id="CustomMenuLinksPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+    <div data-role="content">
+        <div class="content-primary">
+            <style>
+                #CustomMenuLinksPage { --cml-green: #096b48; --cml-field-round: 8px; --cml-card-round: 1.2rem; }
+                #CustomMenuLinksPage .cml-intro { margin-top: 0; }
+                #CustomMenuLinksPage .cml-list { display: flex; flex-direction: column; gap: .8em; margin: 1em 0; }
+                #CustomMenuLinksPage .cml-empty { padding: 1.2em; border-radius: var(--cml-card-round); background: rgba(255,255,255,.04); opacity: .8; }
+                #CustomMenuLinksPage .cml-card { display: grid; grid-template-columns: 3.2em minmax(9em, 1fr) minmax(8em, .7fr) minmax(12em, 2fr) auto; gap: .6em .8em; align-items: end; padding: 1em 1.2em; border-radius: var(--cml-card-round); background: rgba(255,255,255,.05); box-shadow: inset 0 1px #fff2; }
+                #CustomMenuLinksPage .cml-card.cml-off { opacity: .55; }
+                #CustomMenuLinksPage .cml-card.cml-bad { box-shadow: inset 0 0 0 1px #c21c1c; }
+                #CustomMenuLinksPage .cml-icon { width: 2.4em; height: 2.4em; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--cml-green); color: #fff; margin-bottom: .15em; box-shadow: inset 0 1px #fff3; }
+                #CustomMenuLinksPage .cml-field label { display: block; font-size: .8em; opacity: .75; margin: 0 0 .3em .2em; }
+                #CustomMenuLinksPage .cml-field input[type=text] { width: 100%; box-sizing: border-box; padding: .6em .7em; border-radius: var(--cml-field-round); border: 1px solid transparent; background: rgba(0,0,0,.35); color: inherit; font: inherit; box-shadow: inset 0 1px #fff1; }
+                #CustomMenuLinksPage .cml-field input[type=text]:focus { outline: none; border-color: #fff; }
+                #CustomMenuLinksPage .cml-actions { display: flex; align-items: center; gap: .1em; white-space: nowrap; }
+                #CustomMenuLinksPage .cml-actions .checkboxContainer { margin: 0 .4em 0 0; }
+                #CustomMenuLinksPage .cml-actions button { margin: 0; }
+                #CustomMenuLinksPage .cml-del:hover { color: #ff6b6b; }
+                #CustomMenuLinksPage .cml-imagerow { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: end; gap: .6em 1em; }
+                #CustomMenuLinksPage .cml-imagerow .cml-field { flex: 1 1 18em; }
+                #CustomMenuLinksPage .cml-imagerow button.emby-button { margin: 0; border-radius: 2rem; padding: .5em 1.1em; }
+                #CustomMenuLinksPage .cml-imagerow .checkboxContainer { margin: 0 0 .35em; }
+                #CustomMenuLinksPage .cml-icon img, #CustomMenuLinksPage .cml-preview img, #CustomMenuLinksPage .cml-mask { width: 24px; height: 24px; }
+                #CustomMenuLinksPage .cml-icon img, #CustomMenuLinksPage .cml-preview img { object-fit: contain; }
+                #CustomMenuLinksPage .cml-mask { display: inline-block; background-color: currentColor; -webkit-mask: var(--cml-mask) center/contain no-repeat; mask: var(--cml-mask) center/contain no-repeat; }
+                #CustomMenuLinksPage .cml-err { grid-column: 2 / -1; color: #ff6b6b; font-size: .85em; margin-top: -.2em; }
+                #CustomMenuLinksPage .cml-err:empty { display: none; }
+                #CustomMenuLinksPage .cml-add { border-radius: 2rem; background: var(--cml-green); color: #fff; }
+                #CustomMenuLinksPage .cml-save { border-radius: 2rem; background: var(--cml-green); color: #fff; }
+                #CustomMenuLinksPage .cml-icons { display: flex; flex-wrap: wrap; gap: .35em; margin: .6em 0 0; }
+                #CustomMenuLinksPage .cml-icons button { display: inline-flex; align-items: center; gap: .35em; padding: .35em .75em .35em .5em; border-radius: 2rem; border: 0; background: rgba(255,255,255,.07); color: inherit; font: inherit; font-size: .85em; cursor: pointer; }
+                #CustomMenuLinksPage .cml-icons button:hover { background: var(--cml-green); }
+                #CustomMenuLinksPage .cml-icons .material-icons { font-size: 1.3em; }
+                #CustomMenuLinksPage .cml-preview { display: inline-block; min-width: 16em; padding: .8em 0; border-radius: var(--cml-card-round); background: #222; }
+                #CustomMenuLinksPage .cml-preview a { display: flex; align-items: center; gap: 1em; padding: .65em 1.4em; color: inherit; text-decoration: none; border-radius: 2rem; margin: 0 .6em; }
+                #CustomMenuLinksPage .cml-preview a:hover { background: #fff3; }
+                #CustomMenuLinksPage .cml-preview .cml-none { padding: .4em 1.4em; opacity: .6; }
+                #CustomMenuLinksPage h2.sectionTitle { margin-top: 1.8em; }
+                @media (max-width: 62em) {
+                    #CustomMenuLinksPage .cml-card { grid-template-columns: 3.2em 1fr 1fr; }
+                    #CustomMenuLinksPage .cml-url { grid-column: 2 / -1; }
+                    #CustomMenuLinksPage .cml-actions { grid-column: 1 / -1; justify-content: flex-end; }
+                    #CustomMenuLinksPage .cml-imagerow { grid-column: 1 / -1; }
+                }
+            </style>
+
+            <form id="CustomMenuLinksForm">
+                <p class="fieldDescription cml-intro">These links appear in the sidebar menu of the web client (and the apps built on it), under Home and Favorites. They open in a new tab. Each link shows a Material icon, or an image you upload (or link to) instead. People see changes the next time they load or refresh Jellyfin.</p>
+
+                <div class="cml-list" id="LinkList"></div>
+                <button is="emby-button" type="button" id="AddBtn" class="raised emby-button cml-add"><span class="material-icons" aria-hidden="true">add</span><span>Add link</span></button>
+
+                <h2 class="sectionTitle">Material icons</h2>
+                <div class="fieldDescription">Type any <a is="emby-linkbutton" class="button-link" href="https://fonts.google.com/icons?icon.set=Material+Icons" target="_blank" rel="noopener noreferrer">Material icon</a> name (lowercase, with underscores, such as <code>live_tv</code>), or pick one here for the link you last clicked in.</div>
+                <div class="cml-icons" id="IconPicker"></div>
+
+                <h2 class="sectionTitle">Preview</h2>
+                <div class="cml-preview" id="Preview"></div>
+
+                <h2 class="sectionTitle">Layout</h2>
+                <label class="checkboxContainer">
+                    <input is="emby-checkbox" type="checkbox" id="JoinMainSection" />
+                    <span>Show the links with Home and Favorites</span>
+                </label>
+                <div class="fieldDescription">Jellyfin's sidebar normally puts these links in a separate section between two dividers. With this on, they follow Home and Favorites in the same group. Turn it off to keep Jellyfin's separate section.</div>
+
+                <h2 class="sectionTitle">Links in config.json</h2>
+                <label class="checkboxContainer">
+                    <input is="emby-checkbox" type="checkbox" id="KeepConfigJsonLinks" />
+                    <span>Also show links already in the web client's config.json</span>
+                </label>
+                <div class="fieldDescription">If you added menuLinks to config.json by hand, they're shown after these. Turn this off to show only the links here.</div>
+
+                <div style="margin-top: 2em;">
+                    <button is="emby-button" type="submit" class="raised button-submit block emby-button cml-save"><span>Save</span></button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        (function () {
+            var pluginId = '54c0f82b-0b23-424e-9a7f-c8430682c172';
+            var page = document.querySelector('#CustomMenuLinksPage');
+            var list = page.querySelector('#LinkList');
+            var config = null;
+            var lastCard = null;
+            var ICONS = ['link', 'open_in_new', 'home', 'movie', 'live_tv', 'tv', 'music_note', 'photo', 'book', 'video_library',
+                'playlist_add', 'search', 'download', 'cloud', 'dns', 'storage', 'dashboard', 'insights', 'calendar_month', 'event',
+                'notifications', 'person_add', 'group', 'help', 'info', 'forum', 'chat', 'mail', 'favorite', 'star', 'public', 'settings'];
+
+            function $(id) { return page.querySelector('#' + id); }
+
+            function el(tag, attrs, children) {
+                var e = document.createElement(tag);
+                Object.keys(attrs || {}).forEach(function (k) {
+                    if (k === 'text') e.textContent = attrs[k];
+                    else if (k === 'className') e.className = attrs[k];
+                    else e.setAttribute(k, attrs[k]);
+                });
+                (children || []).forEach(function (c) { e.appendChild(c); });
+                return e;
+            }
+
+            var ICON_RE = /^[a-z0-9_]{1,64}$/;
+
+            function urlProblem(url) {
+                if (!url) return 'Enter an address.';
+                if (/^[\/#?]/.test(url)) return '';
+                if (/^https?:\/\/[^\s]+$/i.test(url)) return '';
+                return 'Use a full address starting with https:// or http://, or a path on this server starting with /.';
+            }
+
+            function field(label, cls, key, value, placeholder) {
+                var input = el('input', { type: 'text', 'data-k': key, placeholder: placeholder || '', autocomplete: 'off', spellcheck: 'false' });
+                input.value = value || '';
+                if (key === 'Icon') input.setAttribute('list', 'CmlIconList');
+                return el('div', { className: 'cml-field ' + cls }, [el('label', { text: label }), input]);
+            }
+
+            function iconButton(icon, title, cls) {
+                var b = el('button', { type: 'button', is: 'paper-icon-button-light', title: title, 'aria-label': title, className: 'paper-icon-button-light ' + (cls || '') },
+                    [el('span', { className: 'material-icons', 'aria-hidden': 'true', text: icon })]);
+                return b;
+            }
+
+            function imageRow(link) {
+                var file = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp,image/svg+xml,image/x-icon,.svg', style: 'display:none' });
+                var upload = el('button', { type: 'button', is: 'emby-button', className: 'emby-button raised' }, [el('span', { text: 'Upload image…' })]);
+                var clear = el('button', { type: 'button', is: 'emby-button', className: 'emby-button raised' }, [el('span', { text: 'Clear' })]);
+                var tint = el('input', { type: 'checkbox', is: 'emby-checkbox', 'data-k': 'TintImage' });
+                tint.checked = !!link.TintImage;
+                var header = el('input', { type: 'checkbox', is: 'emby-checkbox', 'data-k': 'ShowInHeader' });
+                header.checked = !!link.ShowInHeader;
+                var imageField = field('Image (optional, used instead of the icon)', 'cml-image', 'ImageUrl', link.ImageUrl, 'Upload a file, or https://example.com/logo.png');
+                var row = el('div', { className: 'cml-imagerow' }, [
+                    imageField, file, upload, clear,
+                    el('label', { className: 'checkboxContainer', title: 'Also lists this link as a button in Jellyfin\'s top bar (wide screens, newer layout). Off: it only appears in the sidebar menu.' },
+                        [header, el('span', { text: 'Show in the top bar' })]),
+                    el('label', { className: 'checkboxContainer', title: 'Redraws the image in the menu text colour, so it follows Jellyfin\'s theme (and hover and selected states) like the built-in icons. Works best with a transparent PNG or SVG.' },
+                        [tint, el('span', { text: 'Match the theme colour' })])
+                ]);
+                upload.addEventListener('click', function () { file.click(); });
+                clear.addEventListener('click', function () {
+                    var input = imageField.querySelector('input');
+                    input.value = '';
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                });
+                file.addEventListener('change', function () {
+                    var f = file.files && file.files[0];
+                    file.value = '';
+                    if (!f) return;
+                    uploadImage(f).then(function (url) {
+                        if (!url) return;
+                        var input = imageField.querySelector('input');
+                        input.value = url;
+                        input.dispatchEvent(new Event('input', { bubbles: true }));
+                    });
+                });
+                return row;
+            }
+
+            function resolveImage(url) {
+                return url.indexOf('CustomMenuLinks/Images/') === 0 ? ApiClient.getUrl(url) : url;
+            }
+
+            function imageProblem(url) {
+                if (!url) return '';
+                if (/^CustomMenuLinks\/Images\/[a-f0-9]{32}\.(png|jpg|gif|webp|ico|svg)$/.test(url)) return '';
+                if (/^https?:\/\/[^\s]+$/i.test(url)) return '';
+                return 'The image must be an uploaded file or an address starting with https:// or http://.';
+            }
+
+            // Same tint as the web client script (client.js), so the preview matches the menu.
+            var maskCache = {};
+            function tintMask(url) {
+                if (maskCache[url]) return maskCache[url];
+                maskCache[url] = new Promise(function (done) {
+                    var img = new Image();
+                    img.crossOrigin = 'anonymous';
+                    img.onload = function () {
+                        try {
+                            var max = 128;
+                            var nw = img.naturalWidth || max, nh = img.naturalHeight || max;
+                            var scale = Math.min(1, max / Math.max(nw, nh)) || 1;
+                            var w = Math.max(1, Math.round(nw * scale)), h = Math.max(1, Math.round(nh * scale));
+                            var canvas = document.createElement('canvas');
+                            canvas.width = w;
+                            canvas.height = h;
+                            var ctx = canvas.getContext('2d');
+                            ctx.drawImage(img, 0, 0, w, h);
+                            var image = ctx.getImageData(0, 0, w, h);
+                            var px = image.data, levels = [], i;
+                            for (i = 0; i < px.length; i += 4) {
+                                if (px[i + 3] > 25) levels.push((0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255);
+                            }
+                            if (!levels.length) { done(null); return; }
+                            levels.sort(function (a, b) { return a - b; });
+                            var low = levels[Math.floor(levels.length * 0.02)];
+                            var high = levels[Math.floor(levels.length * 0.98)];
+                            var range = high - low;
+                            var detailed = range > 0.12;
+                            for (i = 0; i < px.length; i += 4) {
+                                var strength = 1;
+                                if (detailed) {
+                                    var level = (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
+                                    strength = 0.28 + 0.72 * Math.min(1, Math.max(0, (level - low) / range));
+                                }
+                                px[i + 3] = Math.round(px[i + 3] * strength);
+                                px[i] = px[i + 1] = px[i + 2] = 0;
+                            }
+                            ctx.putImageData(image, 0, 0);
+                            done(canvas.toDataURL('image/png'));
+                        } catch (e) {
+                            done(null);
+                        }
+                    };
+                    img.onerror = function () { done(null); };
+                    img.src = url;
+                });
+                return maskCache[url];
+            }
+
+            // The icon or image for a link, as the menu will draw it.
+            function iconNode(l) {
+                if (l.ImageUrl && !imageProblem(l.ImageUrl)) {
+                    var url = resolveImage(l.ImageUrl);
+                    if (l.TintImage) {
+                        var m = el('span', { className: 'cml-mask', 'aria-hidden': 'true' });
+                        m.style.visibility = 'hidden';
+                        tintMask(url).then(function (mask) {
+                            m.style.setProperty('--cml-mask', 'url("' + (mask || url).replace(/"/g, '%22') + '")');
+                            m.style.visibility = '';
+                        });
+                        return m;
+                    }
+                    return el('img', { src: url, alt: '' });
+                }
+                return el('span', { className: 'material-icons', 'aria-hidden': 'true', text: ICON_RE.test(l.Icon || '') ? l.Icon : 'link' });
+            }
+
+            // ApiClient.ajax form-encodes any body that isn't a string, which empties a File, so send it with fetch.
+            function uploadImage(f) {
+                if (f.size > 2 * 1024 * 1024) {
+                    Dashboard.alert('Images must be 2 MB or smaller.');
+                    return Promise.resolve(null);
+                }
+                var headers = { 'Content-Type': f.type || 'application/octet-stream', 'Accept': 'application/json' };
+                if (typeof ApiClient.setRequestHeaders === 'function') ApiClient.setRequestHeaders(headers);
+                else headers['X-Emby-Token'] = ApiClient.accessToken();
+                Dashboard.showLoadingMsg();
+                return fetch(ApiClient.getUrl('CustomMenuLinks/Images'), { method: 'POST', headers: headers, body: f, credentials: 'same-origin' })
+                    .then(function (r) {
+                        if (!r.ok) return r.text().then(function (t) { throw new Error(t || ('HTTP ' + r.status)); });
+                        return r.json();
+                    })
+                    .then(function (r) { return r.Url || r.url || null; })
+                    .catch(function (e) {
+                        var detail = e && e.message ? e.message.replace(/^"|"$/g, '') : '';
+                        Dashboard.alert('The image could not be uploaded. ' + (detail || 'Use a PNG, JPEG, GIF, WebP, SVG or ICO file up to 2 MB.'));
+                        return null;
+                    })
+                    .finally(function () { Dashboard.hideLoadingMsg(); });
+            }
+
+            function card(link) {
+                var preview = el('div', { className: 'cml-icon' }, [iconNode(link)]);
+                var enabled = el('input', { type: 'checkbox', is: 'emby-checkbox', 'data-k': 'Enabled' });
+                enabled.checked = link.Enabled !== false;
+                var up = iconButton('arrow_upward', 'Move up');
+                var down = iconButton('arrow_downward', 'Move down');
+                var del = iconButton('delete', 'Delete', 'cml-del');
+                var c = el('div', { className: 'cml-card' }, [
+                    preview,
+                    field('Name', 'cml-name', 'Name', link.Name, 'Requests'),
+                    field('Icon', 'cml-iconname', 'Icon', link.Icon, 'link'),
+                    field('Address', 'cml-url', 'Url', link.Url, 'https://requests.example.com'),
+                    el('div', { className: 'cml-actions' }, [
+                        el('label', { className: 'checkboxContainer', title: 'Show this link' }, [enabled, el('span', { text: 'Show' })]),
+                        up, down, del
+                    ]),
+                    imageRow(link),
+                    el('div', { className: 'cml-err' })
+                ]);
+                c.addEventListener('focusin', function () { lastCard = c; });
+                c.addEventListener('input', function () { refresh(c); });
+                c.addEventListener('change', function () { refresh(c); });
+                up.addEventListener('click', function () { if (c.previousElementSibling) list.insertBefore(c, c.previousElementSibling); preview_(); });
+                down.addEventListener('click', function () { if (c.nextElementSibling) list.insertBefore(c.nextElementSibling, c); preview_(); });
+                del.addEventListener('click', function () { if (lastCard === c) lastCard = null; c.remove(); showEmpty(); preview_(); });
+                refresh(c, true);
+                return c;
+            }
+
+            function read(c) {
+                var o = {};
+                c.querySelectorAll('[data-k]').forEach(function (i) { o[i.getAttribute('data-k')] = i.type === 'checkbox' ? i.checked : i.value.trim(); });
+                return o;
+            }
+
+            function refresh(c, quiet) {
+                var l = read(c);
+                var iconOk = !l.Icon || ICON_RE.test(l.Icon);
+                var box = c.querySelector('.cml-icon');
+                var sig = (l.ImageUrl || '') + '|' + (l.TintImage ? 't' : '') + '|' + (l.Icon || '');
+                if (box.getAttribute('data-sig') !== sig) { box.innerHTML = ''; box.appendChild(iconNode(l)); box.setAttribute('data-sig', sig); }
+                c.classList.toggle('cml-off', !l.Enabled);
+                var problems = [];
+                if (!l.Name) problems.push('Enter a name.');
+                var u = urlProblem(l.Url);
+                if (u) problems.push(u);
+                if (!iconOk) problems.push('Icon names are lowercase letters, numbers and underscores, such as live_tv.');
+                var ip = imageProblem(l.ImageUrl);
+                if (ip) problems.push(ip);
+                var bad = problems.length > 0;
+                c.querySelector('.cml-err').textContent = quiet && !l.Name && !l.Url ? '' : problems.join(' ');
+                c.classList.toggle('cml-bad', bad && !(quiet && !l.Name && !l.Url));
+                if (!quiet) preview_();
+                return !bad;
+            }
+
+            function showEmpty() {
+                var empty = list.querySelector('.cml-empty');
+                var hasCards = !!list.querySelector('.cml-card');
+                if (!hasCards && !empty) list.appendChild(el('div', { className: 'cml-empty', text: 'No links yet. Press Add link to make one.' }));
+                if (hasCards && empty) empty.remove();
+            }
+
+            function cards() { return Array.prototype.slice.call(list.querySelectorAll('.cml-card')); }
+
+            function preview_() {
+                var p = $('Preview');
+                p.innerHTML = '';
+                var shown = cards().map(read).filter(function (l) { return l.Enabled && l.Name && !urlProblem(l.Url); });
+                if (!shown.length) { p.appendChild(el('div', { className: 'cml-none', text: 'No links to show.' })); return; }
+                shown.forEach(function (l) {
+                    p.appendChild(el('a', { href: l.Url, target: '_blank', rel: 'noopener noreferrer' }, [
+                        iconNode(l),
+                        el('span', { text: l.Name })
+                    ]));
+                });
+            }
+
+            function render() {
+                list.innerHTML = '';
+                (config.Links || []).forEach(function (l) { list.appendChild(card(l)); });
+                showEmpty();
+                $('KeepConfigJsonLinks').checked = config.KeepConfigJsonLinks !== false;
+                $('JoinMainSection').checked = config.JoinMainSection !== false;
+                preview_();
+            }
+
+            // Icon suggestions: a datalist for typing, and buttons for picking.
+            var dl = document.getElementById('CmlIconList');
+            if (!dl) {
+                dl = el('datalist', { id: 'CmlIconList' });
+                ICONS.forEach(function (i) { dl.appendChild(el('option', { value: i })); });
+                document.body.appendChild(dl);
+            }
+            ICONS.forEach(function (i) {
+                var b = el('button', { type: 'button', title: i }, [el('span', { className: 'material-icons', 'aria-hidden': 'true', text: i }), el('span', { text: i })]);
+                b.addEventListener('click', function () {
+                    var c = lastCard && lastCard.isConnected ? lastCard : cards()[cards().length - 1];
+                    if (!c) { list.appendChild(c = card({ Enabled: true })); showEmpty(); lastCard = c; }
+                    c.querySelector('[data-k="Icon"]').value = i;
+                    refresh(c);
+                });
+                $('IconPicker').appendChild(b);
+            });
+
+            $('AddBtn').addEventListener('click', function () {
+                var c = card({ Enabled: true });
+                list.appendChild(c);
+                showEmpty();
+                lastCard = c;
+                c.querySelector('[data-k="Name"]').focus();
+            });
+
+            $('CustomMenuLinksForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                var all = cards();
+                var ok = all.map(function (c) { return refresh(c); }).every(Boolean);
+                if (!ok) {
+                    var first = list.querySelector('.cml-bad');
+                    if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    Dashboard.alert({ message: 'Fix the highlighted links before saving.' });
+                    return false;
+                }
+                config.Links = all.map(function (c) { var l = read(c); return { Name: l.Name, Icon: l.Icon, Url: l.Url, ImageUrl: l.ImageUrl, TintImage: l.TintImage, ShowInHeader: l.ShowInHeader, Enabled: l.Enabled }; });
+                config.KeepConfigJsonLinks = $('KeepConfigJsonLinks').checked;
+                config.JoinMainSection = $('JoinMainSection').checked;
+                Dashboard.showLoadingMsg();
+                ApiClient.updatePluginConfiguration(pluginId, config).then(function (r) {
+                    Dashboard.processPluginConfigurationUpdateResult(r);
+                }, function () { Dashboard.hideLoadingMsg(); });
+                return false;
+            });
+
+            page.addEventListener('pageshow', function () {
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(function (c) {
+                    config = c;
+                    render();
+                }).finally(function () { Dashboard.hideLoadingMsg(); });
+            });
+        })();
+    </script>
+</div>
+</body>
+</html>
