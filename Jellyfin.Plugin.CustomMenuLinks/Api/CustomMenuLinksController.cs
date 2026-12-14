@@ -24,7 +24,7 @@ public class CustomMenuLinksController : ControllerBase
             {
                 var image = (l.ImageUrl ?? string.Empty).Trim();
                 var hasImage = ConfigJsonHook.IsSafeImage(image);
-                return new { Name = l.Name.Trim(), Url = l.Url.Trim(), ImageUrl = hasImage ? image : string.Empty, TintImage = hasImage && l.TintImage };
+                return new { Name = l.Name.Trim(), Url = l.Url.Trim(), Icon = (l.Icon ?? string.Empty).Trim(), ImageUrl = hasImage ? image : string.Empty, TintImage = hasImage && l.TintImage };
             })
             .ToList();
         Response.Headers.CacheControl = "no-store";

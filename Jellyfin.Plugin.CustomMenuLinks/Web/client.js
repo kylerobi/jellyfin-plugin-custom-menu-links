@@ -1,6 +1,7 @@
 /*
  * Custom Menu Links: shows a link's image in place of its Material icon in the web client's menus, and (if set)
- * shows the links in the same group as Home and Favorites, and keeps them out of the top bar unless asked.
+ * shows the links in the same group as Home and Favorites, keeps them out of the top bar unless asked, and adds them
+ * to the menu that KefinTweaks' desktop menu button builds.
  * The links themselves come from config.json, which Jellyfin's own menu code draws; this script only adds a
  * stylesheet. It never adds, removes or changes elements in the menu, so other scripts and themes that redraw
  * the menu can't make the image blink, and the image is there the moment Jellyfin draws the link.
@@ -151,6 +152,86 @@
         try { localStorage.setItem(STORE + url, mask); } catch (e) { /* storage full or blocked: work it out next time */ }
     }
 
+    // KefinTweaks' desktop menu button ("hamburgerMenu") opens a menu it builds itself, which only has Home, Favorites
+    // and the libraries, so Jellyfin's custom links never reach it. Kefin makes that menu fresh each time it opens
+    // and removes it when it closes, so the links are added once to each new copy, as it appears.
+    var KEFIN = 'data-kefin-desktop-drawer';
+
+    function iconFor(link) {
+        var span = document.createElement('span');
+        span.setAttribute('aria-hidden', 'true');
+        if (link.ImageUrl) {
+            var url = resolve(link.ImageUrl);
+            span.style.cssText = 'display:inline-block;width:24px;height:24px;';
+            if (link.TintImage) {
+                var mask = cssUrl(masks[url] || url);
+                span.style.background = 'currentColor';
+                span.style.webkitMask = mask + ' center/contain no-repeat';
+                span.style.mask = mask + ' center/contain no-repeat';
+            } else {
+                span.style.background = cssUrl(url) + ' center/contain no-repeat';
+            }
+        } else {
+            span.className = 'material-icons';
+            span.style.fontSize = '24px';
+            span.textContent = /^[a-z0-9_]{1,64}$/.test(link.Icon || '') ? link.Icon : 'link';
+        }
+        return span;
+    }
+
+    function addToKefinDrawer(drawer) {
+        if (!links.length || drawer.hasAttribute('data-custom-menu-links')) return;
+        var list = drawer.querySelector('ul');
+        if (!list) return;
+        var items = list.querySelectorAll(':scope > li');
+        var template = null;
+        for (var i = items.length - 1; i >= 0; i--) {
+            if (!items[i].querySelector('h6')) { template = items[i]; break; }
+        }
+        if (!template) return;
+        drawer.setAttribute('data-custom-menu-links', '');
+        links.forEach(function (link) {
+            var li = template.cloneNode(true);
+            var a = li.querySelector('a');
+            if (!a) return;
+            li.removeAttribute('data-custom-menu-links');
+            [li, a].forEach(function (e) {
+                e.removeAttribute('aria-current');
+                e.classList.remove('Mui-selected', 'navMenuOption-selected');
+            });
+            a.setAttribute('href', link.Url);
+            a.setAttribute('target', '_blank');
+            a.setAttribute('rel', 'noopener noreferrer');
+            var text = a.querySelector('span:not(.material-icons)') || a.querySelector('p');
+            if (text) text.textContent = link.Name;
+            var wrap = a.firstElementChild;
+            if (wrap) {
+                while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+                wrap.appendChild(iconFor(link));
+            }
+            a.addEventListener('click', function () {
+                setTimeout(function () {
+                    var backdrop = drawer.querySelector('.MuiBackdrop-root');
+                    if (backdrop) backdrop.click();
+                }, 0);
+            });
+            list.appendChild(li);
+        });
+    }
+
+    function watchKefinDrawer() {
+        var existing = document.querySelectorAll('[' + KEFIN + ']');
+        for (var i = 0; i < existing.length; i++) addToKefinDrawer(existing[i]);
+        // Only the direct children of <body>: that is where Kefin puts its menu.
+        new MutationObserver(function (records) {
+            records.forEach(function (r) {
+                r.addedNodes.forEach(function (n) {
+                    if (n.nodeType === 1 && n.hasAttribute && n.hasAttribute(KEFIN)) addToKefinDrawer(n);
+                });
+            });
+        }).observe(document.body, { childList: true });
+    }
+
     fetch(base + '/CustomMenuLinks/Links', { cache: 'no-store' })
         .then(function (r) { return r.ok ? r.json() : []; })
         .then(function (list) {
@@ -169,6 +250,8 @@
                 else pending.push(url);
             });
             render();
+            if (document.body) watchKefinDrawer();
+            else document.addEventListener('DOMContentLoaded', watchKefinDrawer);
             // Work out new tint masks once, then update the stylesheet (the menu itself is never touched).
             pending.forEach(function (url) {
                 tintMask(url).then(function (mask) {

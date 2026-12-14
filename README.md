@@ -34,6 +34,7 @@ The settings page (Dashboard → Custom Menu Links):
 - For links with an image, a small script added to the web client draws the image in place of the Material icon with a stylesheet, without changing the menu itself, so it works alongside other web client add-ons. Two links with the same address show the same image.
 - Addresses must start with `https://` or `http://`, or be a path on your server such as `/web/#/home`. Links that could run script (`javascript:`) are refused.
 - Uploaded images are kept in `plugins/configurations/CustomMenuLinks/images/` and served at `/CustomMenuLinks/Images/<random name>`. Images no link uses any more are deleted when you save.
+- **KefinTweaks desktop menu:** if you use KefinTweaks' "hamburgerMenu" button, its menu is built by KefinTweaks and ignores Jellyfin's menu links; the plugin adds your links to it each time it opens.
 - Apps with their own interface (Swiftfin, Infuse, TV apps) don't show web client menu links.
 
 ## Building
