@@ -1,6 +1,6 @@
 # Custom Menu Links for Jellyfin
 
-Adds your own links to the sidebar menu of the Jellyfin web client, managed from the dashboard.
+Adds your own links to the Jellyfin web client, such as a request site, a status page or a help page. They appear in the sidebar menu and, if you choose, in the top bar. You manage them from the Dashboard.
 
 - **Name, icon and address** for each link. Links open in a new tab.
 - **Icons:** any [Material icon](https://fonts.google.com/icons?icon.set=Material+Icons) by name (with a picker for common ones), or **upload an image** (PNG, JPEG, GIF, WebP, SVG or ICO, up to 2 MB), or use an image's web address.
@@ -10,9 +10,23 @@ Adds your own links to the sidebar menu of the Jellyfin web client, managed from
 
 Requires **Jellyfin 12**. No other plugins are needed.
 
+## Ideas for links
+
+- A request site such as Seerr
+- A status page, or a page with your server's news
+- A help page. [Jellyfin App Guide](https://github.com/kylerobi/jellyfin-plugin-app-guide) makes one with steps for each device, and can add its own link here
+- A chat invite or a contact page
+- A page inside Jellyfin, by its path, such as `/web/#/home`
+
 ## Screenshots
 
-Links in the web client's top bar (newer layout, wide screen):
+Screenshots are from a stock Jellyfin 12.4 web client with no custom CSS.
+
+Links in the sidebar menu, under Home and Favorites:
+
+![Requests, Server status and Help in the Jellyfin sidebar menu](docs/screenshots/custom-menu-links-sidebar.png)
+
+Links set to **Show in the top bar** (newer layout, wide screen):
 
 ![Custom links in the Jellyfin top bar](docs/screenshots/custom-menu-links-top-bar.png)
 
@@ -36,6 +50,20 @@ The settings page (Dashboard → Custom Menu Links):
 - Uploaded images are kept in `plugins/configurations/CustomMenuLinks/images/` and served at `/CustomMenuLinks/Images/<random name>`. Images no link uses any more are deleted when you save.
 - **KefinTweaks desktop menu:** if you use KefinTweaks' "hamburgerMenu" button, its menu is built by KefinTweaks and ignores Jellyfin's menu links; the plugin adds your links to it each time it opens.
 - Apps with their own interface (Swiftfin, Infuse, TV apps) don't show web client menu links.
+
+## Troubleshooting
+
+- **A new link doesn't show:** refresh the page. In a phone app or an installed web app, close it fully and open it again.
+- **An icon shows as text or is blank:** the name must match a [Material icon](https://fonts.google.com/icons?icon.set=Material+Icons) exactly, in lowercase with underscores, such as `live_tv`.
+- **A link shows on the web but not on a TV:** apps with their own interface don't read these links.
+- **Two links show the same image:** they have the same address. Add something to one of them, such as `?2` at the end.
+- **Everyone sees every link:** links can't be limited to certain users. They're served before sign-in, so don't put private addresses or keys in them.
+
+## Updating and uninstalling
+
+- Updates show up in the plugin catalog, and Jellyfin's **Update Plugins** scheduled task can install them for you. Restart Jellyfin after an update.
+- To try new versions early, also add `https://raw.githubusercontent.com/kylerobi/jellyfin-plugin-repo/main/manifest-beta.json` as a second repository named `KyleRobi Beta`. Beta versions can have bugs; the next full release replaces them.
+- Uninstalling the plugin and restarting Jellyfin removes the links from the menu. Nothing in the web client's files needs undoing. Uploaded images stay in `plugins/configurations/CustomMenuLinks/` until you delete that folder.
 
 ## Building
 

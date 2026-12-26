@@ -2,8 +2,8 @@
   {
     "guid": "54c0f82b-0b23-424e-9a7f-c8430682c172",
     "name": "Custom Menu Links",
-    "description": "Adds your own links to the sidebar menu of the Jellyfin web client, each with a name, a Material icon and an address. Manage them from the dashboard: add, reorder, hide or delete links without editing config.json, and they survive container and web client updates.",
-    "overview": "Add your own links to the Jellyfin sidebar menu.",
+    "description": "Adds your own links to the Jellyfin web client, such as a request site, a status page or a help page. Links appear in the sidebar menu and, if you choose, in the top bar. Each one gets a name, an address and a Material icon or your own uploaded image, which can match your theme's colour. Add, reorder, hide or delete links from the Dashboard, with a preview. There's no config.json to edit, and links stay after Jellyfin updates.",
+    "overview": "Add your own links and icons to Jellyfin's sidebar menu and top bar.",
     "owner": "kylerobi",
     "category": "General",
     "versions": [
