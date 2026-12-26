@@ -1,6 +1,6 @@
 # Custom Menu Links for Jellyfin
 
-Adds your own links to the sidebar menu of the Jellyfin web client, managed from the dashboard.
+Adds your own links to the Jellyfin web client, such as a request site, a status page or a help page. They appear in the sidebar menu and, if you choose, in the top bar. You manage them from the Dashboard.
 
 - **Name, icon and address** for each link. Links open in a new tab.
 - **Icons:** any [Material icon](https://fonts.google.com/icons?icon.set=Material+Icons) by name (with a picker for common ones), or **upload an image** (PNG, JPEG, GIF, WebP, SVG or ICO, up to 2 MB), or use an image's web address.
