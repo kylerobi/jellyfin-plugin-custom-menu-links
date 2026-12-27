@@ -51,6 +51,19 @@ The settings page (Dashboard → Custom Menu Links):
 - **KefinTweaks desktop menu:** if you use KefinTweaks' "hamburgerMenu" button, its menu is built by KefinTweaks and ignores Jellyfin's menu links; the plugin adds your links to it each time it opens.
 - Apps with their own interface (Swiftfin, Infuse, TV apps) don't show web client menu links.
 
+## Compatibility
+
+- **Required:** Jellyfin 12 or newer. No other plugin is needed.
+- **Optional plugins:** [Jellyfin App Guide](https://github.com/kylerobi/jellyfin-plugin-app-guide) can add a link to its guide here from its own settings. With [KefinTweaks](https://github.com/ranaldsgift/KefinTweaks) installed, the links are also added to its desktop menu button.
+- **Tested with:** Jellyfin 12.4 in Docker, in both the classic and the newer layout, on desktop and narrow screens, and together with every other plugin in the KyleRobi catalog at the time (12 plugins). The KefinTweaks menu support was added on request for a real server; it was not part of the Docker tests, so tell me if a link doesn't show there. Not tested: Jellyfin before 12.
+
+## Security
+
+- The link list and the uploaded images are public (`/CustomMenuLinks/Links` and `/CustomMenuLinks/Images/...`), because the web client needs them before anyone has signed in. Don't put anything private in a link's name or address, and don't rely on a hidden address to protect a page.
+- Changing the links and uploading images need an administrator. Uploaded images are limited in size and type and kept in the plugin's own folder; unused ones are deleted when you save.
+- The plugin changes `config.json` and the web client's `index.html` as they are served. If it can't do that, it serves the files unchanged.
+- It makes no requests to other servers.
+
 ## Troubleshooting
 
 - **A new link doesn't show:** refresh the page. In a phone app or an installed web app, close it fully and open it again.
