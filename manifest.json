@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.1.0.0",
+        "changelog": "Your links are now only sent to people who are signed in. Before, anyone who could open the sign-in page could read their names and addresses.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/kylerobi/jellyfin-plugin-custom-menu-links/releases/download/v1.1.0/custom-menu-links_1.1.0.0.zip",
+        "checksum": "a5df9a12915b5389cc4d8d9287e5c0a3",
+        "timestamp": "2026-12-29T06:50:07Z"
+      },
+      {
         "version": "1.0.0.0",
         "changelog": "First production release: add your own links to the Jellyfin menu with a Material icon or an uploaded image, optionally tinted to match the theme. Links can join Home and Favorites, and each link can also show in the top bar. Works with the KefinTweaks desktop menu.",
         "targetAbi": "12.0.0.0",
