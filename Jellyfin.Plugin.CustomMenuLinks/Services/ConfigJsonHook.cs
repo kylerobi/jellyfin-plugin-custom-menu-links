@@ -5,9 +5,11 @@ using System.Text.RegularExpressions;
 using Jellyfin.Plugin.CustomMenuLinks.Configuration;
 using MediaBrowser.Common.Net;
 using MediaBrowser.Controller.Configuration;
+using MediaBrowser.Controller.Net;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.CustomMenuLinks.Services;
@@ -32,7 +34,8 @@ public class ConfigJsonStartupFilter : IStartupFilter
 /// <summary>
 /// Adds the plugin's links to the "menuLinks" list of the web client's config.json as Jellyfin serves it. The web client
 /// shows that list in its sidebar menu (in every layout), so nothing in the web client's files is changed and the links
-/// survive container and web client updates.
+/// survive container and web client updates. Anyone can open config.json, so the links are only in it for a signed-in user:
+/// client.js sends the user's token with the request (the web client itself doesn't).
 /// </summary>
 public partial class ConfigJsonHook
 {
@@ -80,11 +83,12 @@ public partial class ConfigJsonHook
         Func<byte[], byte[]?>? edit = null;
         if (string.Equals(local, "/web/config.json", StringComparison.OrdinalIgnoreCase))
         {
-            edit = bytes => AddLinks(bytes, config);
+            var signedIn = await IsSignedInAsync(context).ConfigureAwait(false);
+            edit = bytes => AddLinks(bytes, config, signedIn);
         }
         else if (string.Equals(local, "/web/", StringComparison.OrdinalIgnoreCase) || string.Equals(local, "/web/index.html", StringComparison.OrdinalIgnoreCase))
         {
-            // Only needed for links with an image: the script swaps the image in for the Material icon.
+            // The script asks for the links once someone is signed in, and draws links that have an image.
             edit = bytes => AddScript(bytes, baseUrl);
         }
 
@@ -102,6 +106,27 @@ public partial class ConfigJsonHook
         {
             // Never break the web client because of this plugin.
             _logger.LogError(ex, "Custom Menu Links couldn't edit {Path}", local);
+        }
+    }
+
+    /// <summary>Whether the request carries the token of a signed-in user.</summary>
+    private async Task<bool> IsSignedInAsync(HttpContext context)
+    {
+        if (context.Request.Headers.Authorization.Count == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            var auth = await context.RequestServices.GetRequiredService<IAuthService>().Authenticate(context.Request).ConfigureAwait(false);
+            return auth.IsAuthenticated;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // An expired token or a disabled user: treated like anyone who isn't signed in.
+            _logger.LogDebug(ex, "config.json was asked for with a token that isn't valid");
+            return false;
         }
     }
 
@@ -146,7 +171,7 @@ public partial class ConfigJsonHook
                 bytes = edited;
                 context.Response.Headers.ETag = default;
                 context.Response.Headers.LastModified = default;
-                context.Response.Headers.CacheControl = "no-cache";
+                context.Response.Headers.CacheControl = "no-store";
             }
         }
 
@@ -171,13 +196,23 @@ public partial class ConfigJsonHook
 
         _version ??= typeof(ConfigJsonHook).Assembly.GetName().Version?.ToString() ?? "1";
         var tag = $"<script defer {Marker} src=\"{baseUrl}/CustomMenuLinks/client.js?v={_version}\"></script>";
-        var at = html.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
+        // In front of the web client's own scripts, so it is ready before they ask for config.json.
+        var at = html.IndexOf("<script", StringComparison.OrdinalIgnoreCase);
+        var headEnd = html.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
+        if (at < 0 || (headEnd >= 0 && at > headEnd))
+        {
+            at = headEnd;
+        }
+
         html = at >= 0 ? html.Insert(at, tag) : html + tag;
         return Encoding.UTF8.GetBytes(html);
     }
 
-    /// <summary>The config.json with the plugin's links added, or null to serve it unchanged.</summary>
-    internal static byte[]? AddLinks(byte[] json, PluginConfiguration config)
+    /// <summary>
+    /// The config.json with the plugin's links added, or null to serve it unchanged. Without a signed-in user the list is
+    /// empty, including links the administrator put in the file by hand.
+    /// </summary>
+    internal static byte[]? AddLinks(byte[] json, PluginConfiguration config, bool signedIn)
     {
         JsonObject? root;
         try
@@ -195,7 +230,7 @@ public partial class ConfigJsonHook
         }
 
         var links = new JsonArray();
-        foreach (var link in config.Links ?? new List<MenuLink>())
+        foreach (var link in signedIn ? config.Links ?? new List<MenuLink>() : new List<MenuLink>())
         {
             var item = ToJson(link);
             if (item is not null)
@@ -204,7 +239,7 @@ public partial class ConfigJsonHook
             }
         }
 
-        if (config.KeepConfigJsonLinks && root["menuLinks"] is JsonArray existing)
+        if (signedIn && config.KeepConfigJsonLinks && root["menuLinks"] is JsonArray existing)
         {
             foreach (var old in existing)
             {

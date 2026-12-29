@@ -11,9 +11,9 @@ public class CustomMenuLinksController : ControllerBase
 {
     /// <summary>
     /// The links and how to show them, for the web client script (images in place of icons, one group with Home).
-    /// Anonymous like config.json, which lists the same links.
+    /// Only for signed-in users, like the links in config.json.
     /// </summary>
-    [AllowAnonymous]
+    [Authorize]
     [HttpGet("Links")]
     public ActionResult Links()
     {

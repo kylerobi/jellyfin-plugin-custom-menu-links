@@ -2,8 +2,9 @@
  * Custom Menu Links: shows a link's image in place of its Material icon in the web client's menus, and (if set)
  * shows the links in the same group as Home and Favorites, keeps them out of the top bar unless asked, and adds them
  * to the menu that KefinTweaks' desktop menu button builds.
- * The links themselves come from config.json, which Jellyfin's own menu code draws; this script only adds a
- * stylesheet. It never adds, removes or changes elements in the menu, so other scripts and themes that redraw
+ * The links themselves come from config.json, which Jellyfin's own menu code draws. The server only gives them to
+ * signed-in users, so this script sends the user's token along with that request. For the rest it only adds a
+ * stylesheet: it never adds, removes or changes elements in the menu, so other scripts and themes that redraw
  * the menu can't make the image blink, and the image is there the moment Jellyfin draws the link.
  */
 (function () {
@@ -150,6 +151,16 @@
         try { localStorage.setItem(STORE + url, mask); } catch (e) { /* storage full or blocked: work it out next time */ }
     }
 
+    // Signed out: the images' addresses don't stay behind in this browser.
+    function forgetMasks() {
+        masks = {};
+        try {
+            Object.keys(localStorage).forEach(function (key) {
+                if (key.indexOf(STORE) === 0) localStorage.removeItem(key);
+            });
+        } catch (e) { /* storage blocked: nothing was kept */ }
+    }
+
     // KefinTweaks' desktop menu button ("hamburgerMenu") opens a menu it builds itself, which only has Home, Favorites
     // and the libraries, so Jellyfin's custom links never reach it. Kefin makes that menu fresh each time it opens
     // and removes it when it closes, so the links are added once to each new copy, as it appears.
@@ -217,7 +228,11 @@
         });
     }
 
+    var watching = false;
+
     function watchKefinDrawer() {
+        if (watching) return;
+        watching = true;
         var existing = document.querySelectorAll('[' + KEFIN + ']');
         for (var i = 0; i < existing.length; i++) addToKefinDrawer(existing[i]);
         // Only the direct children of <body>: that is where Kefin puts its menu.
@@ -230,34 +245,177 @@
         }).observe(document.body, { childList: true });
     }
 
-    fetch(base + '/CustomMenuLinks/Links', { cache: 'no-store' })
-        .then(function (r) { return r.ok ? r.json() : []; })
-        .then(function (list) {
-            // Older versions answered with the list of image links only.
-            var all = Array.isArray(list) ? list : (list && Array.isArray(list.Links) ? list.Links : []);
-            join = !Array.isArray(list) && !!(list && list.JoinMainSection);
-            links = all.filter(function (l) { return l && l.Url; });
-            if (!links.length) return;
-            var pending = [];
-            links.forEach(function (l) {
-                if (!l.ImageUrl || !l.TintImage) return;
-                var url = resolve(l.ImageUrl);
-                var saved = storedMask(url);
-                if (saved) masks[url] = saved;
-                else pending.push(url);
+    function applyLinks(list) {
+        // Older versions answered with the list of image links only.
+        var all = Array.isArray(list) ? list : (list && Array.isArray(list.Links) ? list.Links : []);
+        join = !Array.isArray(list) && !!(list && list.JoinMainSection);
+        links = all.filter(function (l) { return l && l.Url; });
+        var pending = [];
+        links.forEach(function (l) {
+            if (!l.ImageUrl || !l.TintImage) return;
+            var url = resolve(l.ImageUrl);
+            var saved = storedMask(url);
+            if (saved) masks[url] = saved;
+            else pending.push(url);
+        });
+        if (links.length || style) render();
+        if (!links.length) return;
+        if (document.body) watchKefinDrawer();
+        else document.addEventListener('DOMContentLoaded', watchKefinDrawer);
+        // Work out new tint masks once, then update the stylesheet (the menu itself is never touched).
+        pending.forEach(function (url) {
+            tintMask(url).then(function (mask) {
+                if (!mask || !token) return;
+                masks[url] = mask;
+                storeMask(url, mask);
+                render();
             });
-            render();
-            if (document.body) watchKefinDrawer();
-            else document.addEventListener('DOMContentLoaded', watchKefinDrawer);
-            // Work out new tint masks once, then update the stylesheet (the menu itself is never touched).
-            pending.forEach(function (url) {
-                tintMask(url).then(function (mask) {
-                    if (!mask) return;
-                    masks[url] = mask;
-                    storeMask(url, mask);
-                    render();
-                });
+        });
+    }
+
+    // ---- Only for signed-in users ----
+    // The server leaves the links out of config.json unless the request carries a signed-in user's token. The web client
+    // asks for that file without one, so it is added here. The web client reads the file once, when the page
+    // opens; when someone signs in or out later, the list it already holds is filled or emptied.
+    var CREDENTIALS = 'jellyfin_credentials';
+    var token = '';
+    var lastCredentials = null;
+    var signedInAt = 0;
+    var menus = [];
+    var menuItems = null;
+
+    function normal(address) {
+        return String(address || '').trim().replace(/\/+$/, '').toLowerCase();
+    }
+
+    // The saved sign-in for this server only: the web client can also know other servers.
+    function savedToken() {
+        try {
+            var saved = JSON.parse(localStorage.getItem(CREDENTIALS) || '{}');
+            var here = normal(base || location.origin);
+            var mine = (saved.Servers || []).filter(function (s) {
+                return s && s.AccessToken && [s.ManualAddress, s.LocalAddress, s.RemoteAddress].some(function (a) { return normal(a) === here; });
             });
-        })
-        .catch(function () { /* no images: Material icons stay */ });
+            return mine.length ? mine[0].AccessToken : '';
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function authorization(t) {
+        return 'MediaBrowser Token="' + encodeURIComponent(t) + '"';
+    }
+
+    function isConfigJson(url) {
+        try {
+            var u = new URL(url, document.baseURI);
+            return u.origin === location.origin && /\/web\/config\.json$/i.test(u.pathname);
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function fill(list) {
+        if (!menuItems) return;
+        list.length = 0;
+        menuItems.forEach(function (item) { list.push(item); });
+    }
+
+    var nativeFetch = window.fetch;
+
+    function getJson(path, t) {
+        return nativeFetch.call(window, base + path, { cache: 'no-store', headers: { Authorization: authorization(t) } })
+            .then(function (r) { return r.ok ? r.text() : 'null'; })
+            .then(function (text) { return JSON.parse(text); });
+    }
+
+    // Someone signed in or out while the page was open.
+    function userChanged(now) {
+        token = now;
+        if (!now) {
+            menuItems = [];
+            menus.forEach(fill);
+            applyLinks([]);
+            forgetMasks();
+            return Promise.resolve();
+        }
+        return Promise.all([
+            getJson('/web/config.json', now).then(function (config) {
+                if (token !== now || !config || !Array.isArray(config.menuLinks)) return;
+                menuItems = config.menuLinks;
+                menus.forEach(fill);
+            }),
+            loadLinks(now)
+        ]).catch(function () { /* the links show after the next page load */ });
+    }
+
+    function loadLinks(t) {
+        return getJson('/CustomMenuLinks/Links', t).then(function (list) {
+            if (token === t && list) applyLinks(list);
+        });
+    }
+
+    function checkUser() {
+        var raw = null;
+        try { raw = localStorage.getItem(CREDENTIALS); } catch (e) { /* storage blocked */ }
+        if (raw === lastCredentials) return;
+        var now = savedToken();
+        // Just signed in: the web client saves the sign-in a moment later.
+        if (!now && Date.now() - signedInAt < 10000) return;
+        signedInAt = 0;
+        lastCredentials = raw;
+        if (now !== token) userChanged(now);
+    }
+
+    function hookWebClient() {
+        var open = XMLHttpRequest.prototype.open;
+        var send = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.open = function (method, url) {
+            this.__customMenuLinks = isConfigJson(url);
+            return open.apply(this, arguments);
+        };
+        XMLHttpRequest.prototype.send = function () {
+            if (this.__customMenuLinks && token) {
+                try { this.setRequestHeader('Authorization', authorization(token)); } catch (e) { /* already set */ }
+            }
+            return send.apply(this, arguments);
+        };
+
+        // Remember the lists the web client read from config.json, so they can be changed later.
+        var json = Response.prototype.json;
+        Response.prototype.json = function () {
+            return json.apply(this, arguments).then(function (value) {
+                if (value && Array.isArray(value.menuLinks) && Array.isArray(value.themes)) {
+                    menus.push(value.menuLinks);
+                    fill(value.menuLinks);
+                }
+                return value;
+            });
+        };
+
+        // On signing in, have the links ready before the web client goes on to the home page.
+        window.fetch = function (input) {
+            var answer = nativeFetch.apply(this, arguments);
+            var url = String(input && input.url || input || '');
+            if (!/\/users\/authenticate(byname|withquickconnect)\b/i.test(url)) return answer;
+            return answer.then(function (response) {
+                if (!response.ok) return response;
+                return response.clone().json().then(function (result) {
+                    if (!result || !result.AccessToken || url.toLowerCase().indexOf(normal(base) + '/') !== 0) return;
+                    signedInAt = Date.now();
+                    return Promise.race([
+                        userChanged(result.AccessToken),
+                        new Promise(function (done) { setTimeout(done, 1500); })
+                    ]);
+                }).then(function () { return response; }, function () { return response; });
+            });
+        };
+    }
+
+    hookWebClient();
+    try { lastCredentials = localStorage.getItem(CREDENTIALS); } catch (e) { /* storage blocked */ }
+    token = savedToken();
+    if (token) loadLinks(token).catch(function () { /* no images: Material icons stay */ });
+    else forgetMasks();
+    setInterval(checkUser, 1000);
 })();

@@ -59,7 +59,8 @@ The settings page (Dashboard → Custom Menu Links):
 
 ## Security
 
-- The link list and the uploaded images are public (`/CustomMenuLinks/Links` and `/CustomMenuLinks/Images/...`), because the web client needs them before anyone has signed in. Don't put anything private in a link's name or address, and don't rely on a hidden address to protect a page.
+- The links are only sent to signed-in users: without a sign-in, `config.json` has an empty link list and `/CustomMenuLinks/Links` is refused. Every signed-in user gets all links, so don't rely on a hidden address to protect a page.
+- Uploaded images can be opened without signing in by anyone who has their exact address, because browsers load images without Jellyfin's sign-in. The addresses are long and random.
 - Changing the links and uploading images need an administrator. Uploaded images are limited in size and type and kept in the plugin's own folder; unused ones are deleted when you save.
 - The plugin changes `config.json` and the web client's `index.html` as they are served. If it can't do that, it serves the files unchanged.
 - It makes no requests to other servers.
@@ -70,7 +71,7 @@ The settings page (Dashboard → Custom Menu Links):
 - **An icon shows as text or is blank:** the name must match a [Material icon](https://fonts.google.com/icons?icon.set=Material+Icons) exactly, in lowercase with underscores, such as `live_tv`.
 - **A link shows on the web but not on a TV:** apps with their own interface don't read these links.
 - **Two links show the same image:** they have the same address. Add something to one of them, such as `?2` at the end.
-- **Everyone sees every link:** links can't be limited to certain users. They're served before sign-in, so don't put private addresses or keys in them.
+- **Everyone sees every link:** links can't be limited to certain users, so don't put keys or passwords in them.
 
 ## Updating and uninstalling
 
