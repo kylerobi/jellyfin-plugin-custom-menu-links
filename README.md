@@ -1,5 +1,7 @@
 # Custom Menu Links for Jellyfin
 
+> **This plugin is now part of [Tabs and Menus](https://github.com/kylerobi/jellyfin-plugin-tabs-and-menus).** Install that one instead, from the same catalog. At the next restart it brings your links and images over and uninstalls this plugin. This plugin gets no new features.
+
 Adds your own links to the Jellyfin web client, such as a request site, a status page or a help page. They appear in the sidebar menu and, if you choose, in the top bar. You manage them from the Dashboard.
 
 - **Name, icon and address** for each link. Links open in a new tab.
